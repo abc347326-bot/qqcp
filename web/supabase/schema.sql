@@ -40,7 +40,7 @@ create table if not exists circuit_bodies (
   parameters_key  text,                    -- R2 object key (optimal parameters.json)
   unitary_hash    text,                    -- global-phase-canonical unitary hash (<=10q)
   weights_key     text,                    -- R2 object key (trained weights .json/.npz)
-  weights_meta    jsonb
+  weights_meta    jsonb,
   created_at      timestamptz not null default now()
 );
 
