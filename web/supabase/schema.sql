@@ -54,6 +54,8 @@ create table if not exists circuit_sources (
   commit_sha   text,                       -- pinned, never a floating HEAD
   path         text not null,
   license_file text,
+  license_spdx text,
+  commercial_use text,
   discovered_at timestamptz not null default now()
 );
 create unique index if not exists circuit_sources_identity_idx

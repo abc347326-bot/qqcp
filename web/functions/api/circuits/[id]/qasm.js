@@ -1,5 +1,5 @@
 // GET /api/circuits/<id>/qasm?format=3|2 -- raw OpenQASM for snippets.
-import { supabaseGet } from "../../../_lib.js";
+import { supabaseGet, getObject } from "../../../_lib.js";
 
 export async function onRequestGet({ params, request, env }) {
   const format = new URL(request.url).searchParams.get("format") ?? "3";
@@ -10,7 +10,7 @@ export async function onRequestGet({ params, request, env }) {
   if (!key) {
     return Response.json({ error: `no OpenQASM ${format} export` }, { status: 404 });
   }
-  const object = await env.CIRCUITS.get(key);
+  const object = await getObject(env, key);
   if (!object) return Response.json({ error: "object missing" }, { status: 404 });
   let body = object.body;
   if (format === "braket") {

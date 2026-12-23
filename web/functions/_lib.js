@@ -24,6 +24,35 @@ export async function supabase(env, method, path, body, prefer) {
   return resp.json().catch(() => []);
 }
 
+
+// Object storage: R2 binding if present, else Supabase Storage bucket
+// "circuits" (free tier, no card required).  Returns {body, text()}.
+export async function putObject(env, key, body, contentType) {
+  if (env.CIRCUITS) {
+    await env.CIRCUITS.put(key, body, { httpMetadata: { contentType } });
+    return;
+  }
+  const resp = await fetch(
+    `${env.SUPABASE_URL}/storage/v1/object/circuits/${key}`, {
+      method: "POST",
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+                 Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+                 "Content-Type": contentType, "x-upsert": "true" },
+      body });
+  if (!resp.ok) throw new Error(`storage put ${key}: ${resp.status}`);
+}
+export async function getObject(env, key) {
+  if (env.CIRCUITS) return env.CIRCUITS.get(key);
+  const resp = await fetch(
+    `${env.SUPABASE_URL}/storage/v1/object/circuits/${key}`, {
+      headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+                 Authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY } });
+  if (!resp.ok) return null;
+  const buf = await resp.arrayBuffer();
+  return { body: buf, text: async () => new TextDecoder().decode(buf),
+           arrayBuffer: async () => buf };
+}
+
 export function escapeHtml(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
     .replace(/>/g, "&gt;").replace(/"/g, "&quot;");

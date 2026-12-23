@@ -1,6 +1,6 @@
 // GET/POST /api/circuits/<id>/weights -- trained weight files in R2.
 // POST body: {filename, data_base64, meta} (meta from qcp validation).
-import { authorizedLabel, downloadAllowed, supabase, supabaseGet } from "../../../_lib.js";
+import { authorizedLabel, downloadAllowed, supabase, supabaseGet, getObject, putObject } from "../../../_lib.js";
 
 async function body(env, id) {
   const entries = await supabaseGet(env,
@@ -20,7 +20,7 @@ export async function onRequestGet({ params, env, request }) {
   const b = await body(env, params.id);
   if (!b?.weights_key) return Response.json({ error: "no weights hosted" },
                                             { status: 404 });
-  const obj = await env.CIRCUITS.get(b.weights_key);
+  const obj = await getObject(env, b.weights_key);
   if (!obj) return Response.json({ error: "weights object missing" },
                                  { status: 404 });
   const bytes = new Uint8Array(await obj.arrayBuffer());
@@ -47,8 +47,7 @@ export async function onRequestPost({ params, request, env }) {
     return Response.json({ error: "weights file too large" }, { status: 400 });
   }
   const key = `${b.content_hash}.weights.${format}`;
-  await env.CIRCUITS.put(key, bytes, {
-    httpMetadata: { contentType: "application/octet-stream" } });
+  await putObject(env, key, bytes, "application/octet-stream");
   const meta = { ...(payload.meta ?? {}), format, size: bytes.length,
                  filename: payload.filename, uploaded_by: label };
   await supabase(env, "PATCH",

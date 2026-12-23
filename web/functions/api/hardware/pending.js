@@ -1,5 +1,5 @@
 // GET /api/hardware/pending -- submitted jobs awaiting collection.
-import {supabaseGet, hasRole } from "../../_lib.js";
+import {supabaseGet, hasRole, getObject } from "../../_lib.js";
 
 export async function onRequestGet({ request, env }) {
   if (!(await hasRole(env, request, "worker"))) {
@@ -11,7 +11,7 @@ export async function onRequestGet({ request, env }) {
     "&order=created_at.asc");
   // Attach QASM from R2 so the poll cron can resubmit/inspect if needed.
   for (const job of jobs) {
-    const obj = await env.CIRCUITS.get(`${job.body_hash}.qasm`);
+    const obj = await getObject(env, `${job.body_hash}.qasm`);
     job.openqasm3 = obj ? await obj.text() : null;
   }
   return Response.json({ jobs });

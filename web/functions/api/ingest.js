@@ -147,7 +147,7 @@ export async function benchmarkRunId(contentHash, simulation) {
 }
 
 
-import { hasRole, supabase } from "../_lib.js";
+import { hasRole, supabase, putObject } from "../_lib.js";
 
 export async function onRequestPost({ request, env }) {
   if (!(await hasRole(env, request, "worker"))) {
@@ -291,10 +291,7 @@ export async function onRequestPost({ request, env }) {
     }
 
     for (const [key, body, contentType] of pendingObjects) {
-      await env.CIRCUITS.put(key, body, {
-        httpMetadata: { contentType,
-          cacheControl: "public, max-age=31536000, immutable" },
-      });
+      await putObject(env, key, body, contentType);
     }
     const created = insertedSource.length > 0;
     return Response.json({

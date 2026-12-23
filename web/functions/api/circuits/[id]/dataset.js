@@ -1,6 +1,6 @@
 // GET /api/circuits/<id>/dataset -- one JSON reproducibility bundle:
 // QASM + optimal parameters + weights + benchmark runs + citation.
-import { downloadAllowed, supabaseGet } from "../../../_lib.js";
+import { downloadAllowed, supabaseGet, getObject } from "../../../_lib.js";
 
 export async function onRequestGet({ params, env, request }) {
   if (!(await downloadAllowed(env, request))) {
@@ -17,13 +17,13 @@ export async function onRequestGet({ params, env, request }) {
   const body = bodies[0] ?? {};
   const readText = async key => {
     if (!key) return null;
-    const obj = await env.CIRCUITS.get(key);
+    const obj = await getObject(env, key);
     return obj ? await obj.text() : null;
   };
   const parametersText = await readText(body.parameters_key);
   let weights = null;
   if (body.weights_key) {
-    const obj = await env.CIRCUITS.get(body.weights_key);
+    const obj = await getObject(env, body.weights_key);
     if (obj) {
       const bytes = new Uint8Array(await obj.arrayBuffer());
       let binary = "";
