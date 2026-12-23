@@ -194,3 +194,10 @@ alter table circuit_bodies add column if not exists best_energy double precision
 alter table api_tokens add column if not exists role text not null default 'user';
 alter table circuit_bodies add column if not exists energy_verified boolean not null default false;
 alter table circuit_bodies add column if not exists verified_energy double precision;
+
+-- Grants for the anon/authenticated roles used by Pages Functions reads
+-- (RLS policies above still apply).  Without these, PostgREST returns
+-- 42501 permission denied for view circuit_entries (measured 2026-12-24).
+grant select on circuit_entries to anon, authenticated;
+grant select on papers, circuit_bodies, circuit_sources, benchmark_runs,
+  observables, claims to anon, authenticated;

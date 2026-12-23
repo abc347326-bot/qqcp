@@ -268,11 +268,19 @@ def cmd_sandbox_records(args) -> int:
     """Job 2 (no token; candidate code runs only inside the sandbox):
     turn bundles into registration records."""
     bundles = json.loads(Path(args.file).read_text())
+    # Cap total sandbox executions: each candidate can burn the full
+    # 30s wall timeout, so an unbounded bundle list ran 50+ minutes
+    # in the first production weekly-collect (2026-12-24).
+    budget = [getattr(args, "max_candidates", 60)]
     records = []
     for bundle in bundles:
         paper, repo = bundle["paper"], bundle["repo"]
         qasm_files = list(bundle["qasm_files"])
         for cand in bundle["python_candidates"]:
+            if budget[0] <= 0:
+                print(f"skip {cand['path']}: candidate budget exhausted")
+                continue
+            budget[0] -= 1
             result = sandbox.run_candidate(cand["text"], Path(cand["path"]).name)
             print(f"sandbox {cand['path']}: {result['status']} "
                   f"via {result['isolation']}, "
@@ -382,7 +390,9 @@ def main() -> int:
     p.add_argument("--max-results", type=int, default=50)
     p.add_argument("--out", required=True); p.set_defaults(fn=cmd_collect_candidates)
     p = sub.add_parser("sandbox-records"); p.add_argument("file")
-    p.add_argument("--out", required=True); p.set_defaults(fn=cmd_sandbox_records)
+    p.add_argument("--out", required=True)
+    p.add_argument("--max-candidates", type=int, default=60)
+    p.set_defaults(fn=cmd_sandbox_records)
     p = sub.add_parser("sandbox-test"); p.add_argument("file")
     p.set_defaults(fn=cmd_sandbox_test)
     p = sub.add_parser("hardware-submit"); p.add_argument("circuit_id")

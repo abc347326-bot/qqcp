@@ -29,9 +29,20 @@
 2. GitHub → New repository → 名前は任意（例 `quantum-circuit-platform`）、
    **Public** を選ぶ（Actions無料・無制限のため。秘密情報は
    リポジトリに入れないので公開して問題ない）。
-3. 展開したフォルダの中身を全部 push する。
+   README や .gitignore の初期化オプションは付けない（空のリポジトリにする）。
+3. 展開したフォルダで以下を実行して push する。
    `.github/workflows/` がリポジトリ直下に来る形にすること。
    （フォルダごと1階層深く置くと Actions も Pages も認識しない）
+
+   ```bash
+   cd /path/to/your-folder
+   git init
+   git branch -M main
+   git add .
+   git commit -m "Initial commit"
+   git remote add origin https://github.com/<ユーザー名>/<リポジトリ名>.git
+   git push -u origin main
+   ```
 
 確認: リポジトリの Actions タブに `weekly-collect` と
 `hardware-jobs` が表示されればOK（まだ失敗してよい。設定が後）。
@@ -84,9 +95,11 @@
    - Production branch: `main`
    - Framework preset: `None`
    - Build command: **空欄**
-   - Build output directory: `web`
-   - Root directory: 空欄（リポジトリ直下）
-   `web/functions/` が Functions として自動認識される。
+   - Build output directory: `.`
+   - Root directory: `web`
+   Functions はルートディレクトリ直下の `functions/` が認識されるため、
+   ルートを `web` にする必要がある（出力 `web`+ルート空欄だと
+   APIがHTMLを返す。2026-12-24実測）。
 3. **Save and Deploy**。初回デプロイが終わると
    `https://<名前>.pages.dev` が発行される。
    この時点ではまだAPIが動かない（次の設定が要る）。

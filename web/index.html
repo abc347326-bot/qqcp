@@ -5,26 +5,84 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quantum Circuit Platform — prototype</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 900px; padding: 0 1rem; }
-  input { width: 100%; padding: .6rem; font-size: 1rem; box-sizing: border-box; }
-  .card { border: 1px solid #ddd; border-radius: 10px; padding: 1rem; margin: 1rem 0; }
-  .meta { color: #555; font-size: .9rem; }
-  pre { background: #f6f6f6; padding: .8rem; overflow-x: auto; font-size: .85rem; }
-  button { margin-top: .5rem; }
-  .cmp-row { display: grid; grid-template-columns: 210px 1fr 1fr 150px;
-             gap: .6rem; align-items: center; margin: .35rem 0; font-size: .88rem; }
-  .bar { background: #e5e7eb; border-radius: 4px; height: 14px; position: relative; }
-  .bar > div { height: 100%; border-radius: 4px; background: #4c6ef5; }
-  .bar.fid > div { background: #12b886; }
-  .cmp-head { font-weight: 600; color: #555; }
+  :root { --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --accent:#ff9d00;
+          --accent-ink:#7c4a00; --bg:#fff; --soft:#f9fafb; }
+  * { box-sizing: border-box; }
+  body { font-family: "Source Sans Pro", system-ui, -apple-system, sans-serif;
+         margin:0; color:var(--ink); background:var(--bg); }
+  header.top { border-bottom:1px solid var(--line); position:sticky; top:0;
+               background:rgba(255,255,255,.92); backdrop-filter:blur(6px); z-index:10; }
+  .top-inner { max-width:1200px; margin:0 auto; padding:.6rem 1rem;
+               display:flex; align-items:center; gap:1.2rem; }
+  .logo { font-size:1.25rem; font-weight:700; display:flex; gap:.45rem; align-items:center; }
+  .logo .face { background:linear-gradient(135deg,#ffd21f,#ff9d00); border-radius:8px;
+                width:30px; height:30px; display:grid; place-items:center; font-size:17px; }
+  nav.main { display:flex; gap:1rem; font-size:.95rem; }
+  nav.main a { color:var(--ink); text-decoration:none; }
+  nav.main a:hover { color:var(--accent-ink); }
+  .top .spacer { flex:1; }
+  .btn { background:var(--ink); color:#fff; border:0; border-radius:999px;
+         padding:.45rem 1rem; font-size:.9rem; cursor:pointer; }
+  .btn:hover { background:#374151; }
+  main { max-width:1200px; margin:0 auto; padding:0 1rem 3rem; }
+  .hero { text-align:center; padding:3.2rem 1rem 1.6rem; }
+  .hero h1 { font-size:2.6rem; margin:.2rem 0 .6rem; letter-spacing:-.02em; }
+  .hero p { color:var(--muted); max-width:720px; margin:0 auto; line-height:1.6; }
+  .searchbox { max-width:680px; margin:1.6rem auto 0; display:flex; gap:.5rem; }
+  .searchbox input[type=search] { flex:1; padding:.8rem 1.1rem; font-size:1rem;
+    border:1px solid var(--line); border-radius:999px; outline:none;
+    box-shadow:0 1px 4px rgba(0,0,0,.05); }
+  .searchbox input[type=search]:focus { border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(255,157,0,.18); }
+  .filters { text-align:center; color:var(--muted); font-size:.92rem; margin-top:.9rem; }
+  .filters select { padding:.3rem .5rem; border:1px solid var(--line); border-radius:8px; }
+  .section-title { font-size:1.3rem; margin:2.2rem 0 .4rem; }
+  .section-sub { color:var(--muted); margin:0 0 1rem; font-size:.95rem; }
+  #list { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:1rem; }
+  .card { border:1px solid var(--line); border-radius:12px; padding:1rem 1.1rem;
+          background:#fff; transition:box-shadow .15s, border-color .15s; }
+  #list .card:hover { border-color:#d1d5db; box-shadow:0 4px 16px rgba(0,0,0,.07); }
+  .card strong { font-size:1.02rem; }
+  .meta { color:var(--muted); font-size:.88rem; line-height:1.55; margin-top:.35rem; }
+  pre { background:var(--soft); border:1px solid var(--line); border-radius:10px;
+        padding:.8rem; overflow-x:auto; font-size:.85rem; }
+  button { margin-top:.5rem; }
+  .card button, .fw-buttons button { background:#fff; border:1px solid var(--line);
+    border-radius:999px; padding:.35rem .9rem; cursor:pointer; font-size:.88rem; }
+  .card button:hover { border-color:var(--accent); }
+  input:not([type=checkbox]), textarea { width:100%; padding:.6rem .8rem; font-size:.95rem;
+    border:1px solid var(--line); border-radius:10px; margin:.3rem 0; }
+  img.circuit { max-width:100%; background:#fff; border:1px solid var(--line);
+                border-radius:10px; padding:.5rem; }
+  .cmp-row { display:grid; grid-template-columns:210px 1fr 1fr 150px;
+             gap:.6rem; align-items:center; margin:.35rem 0; font-size:.88rem; }
+  .bar { background:#e5e7eb; border-radius:4px; height:14px; position:relative; }
+  .bar > div { height:100%; border-radius:4px; background:#4c6ef5; }
+  .bar.fid > div { background:#12b886; }
+  .cmp-head { font-weight:600; color:#555; }
+  footer { border-top:1px solid var(--line); color:var(--muted);
+           font-size:.88rem; text-align:center; padding:1.6rem 1rem; }
+  @media (max-width:640px){ .hero h1{font-size:1.9rem} nav.main{display:none}
+    .cmp-row{grid-template-columns:120px 1fr 1fr 90px} }
 </style>
 </head>
 <body>
-<h1>Quantum Circuit Platform</h1>
-<p>arXiv 論文のリポジトリから抽出・検証した量子回路の検索プロトタイプ。
-Thank you to arXiv for use of its open access interoperability.</p>
-<input id="q" type="search" placeholder="タイトル / ファイル名で検索 (例: bell, ghz)">
-<p><label><input id="commercial" type="checkbox"> 商用利用可（permissiveライセンス）のみ</label>
+<header class="top"><div class="top-inner">
+  <div class="logo"><span class="face">⚛</span> Quantum Circuits</div>
+  <nav class="main"><a href="/">Circuits</a><a href="#submit">Submit</a>
+    <a href="https://github.com/abc347326-bot/qqcp" target="_blank" rel="noopener">GitHub</a></nav>
+  <div class="spacer"></div>
+  <button class="btn" onclick="document.getElementById('q').focus()">Search</button>
+</div></header>
+<main>
+<section class="hero">
+  <h1>The platform where the<br>quantum community builds circuits</h1>
+  <p>arXiv 論文のリポジトリから抽出・検証した量子回路を検索し、
+  Qiskit / Cirq / PennyLane / Braket でそのまま読み込めます。</p>
+  <div class="searchbox">
+    <input id="q" type="search" placeholder="回路を検索 (例: bell, ghz, vqe)">
+  </div>
+  <p class="filters"><label><input id="commercial" type="checkbox"> 商用利用可（permissiveライセンス）のみ</label>
 <select id="license">
   <option value="">ライセンス指定なし</option>
   <option>MIT</option><option>Apache-2.0</option><option>BSD-3-Clause</option>
@@ -32,9 +90,12 @@ Thank you to arXiv for use of its open access interoperability.</p>
   <option>AGPL-3.0</option><option>MPL-2.0</option><option>CC0-1.0</option>
   <option>unknown</option>
 </select></p>
+</section>
+<h2 class="section-title">Circuits</h2>
+<p class="section-sub">検証済みベンチマーク付きの回路一覧</p>
 <div id="list"></div>
 <div id="detail"></div>
-<div class="card">
+<div class="card" id="submit" style="margin-top:2.5rem">
   <h2>回路を手動投稿</h2>
   <p class="meta">個人トークン（qcp_...）が必要です。投稿はワーカーが解析して登録します。</p>
   <input id="sub-token" type="password" placeholder="個人トークン">
@@ -273,5 +334,7 @@ load().then(() => {
   if (id) show(id);
 });
 </script>
+</main>
+<footer>Quantum Circuit Platform — Thank you to arXiv for use of its open access interoperability.</footer>
 </body>
 </html>
