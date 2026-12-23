@@ -1,0 +1,57 @@
+name: hardware-jobs
+
+# Real-hardware benchmarks are asynchronous: queues take hours-days,
+# an Actions job caps at 6h.  Two schedules, one workflow:
+#   submit (daily):  provider.submit -> benchmark_runs status='submitted'
+#                    + external_job_id
+#   poll (15 min):   provider.poll on submitted rows -> status='ok'
+# The job holding hardware + platform tokens never touches untrusted
+# repository code; it only reads circuit QASM from the platform API.
+on:
+  schedule:
+    - cron: "23 4 * * *"     # submit, daily 04:23 UTC
+    - cron: "*/15 * * * *"   # poll, every 15 minutes
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [poll, submit]
+        default: poll
+      circuit_id:
+        description: "Circuit ID to submit (submit mode)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  hardware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install qiskit qiskit-ibm-runtime
+      - name: Poll submitted jobs
+        if: >-
+          github.event.schedule == '*/15 * * * *' ||
+          (github.event_name == 'workflow_dispatch' && inputs.mode == 'poll')
+        env:
+          PLATFORM_API_URL: ${{ vars.PLATFORM_API_URL }}
+          PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
+          IBM_QUANTUM_TOKEN: ${{ secrets.IBM_QUANTUM_TOKEN }}
+        run: python worker/pipeline.py hardware-poll --provider ibm
+      - name: Submit circuit to hardware
+        if: >-
+          github.event.schedule == '23 4 * * *' ||
+          (github.event_name == 'workflow_dispatch' && inputs.mode == 'submit')
+        env:
+          PLATFORM_API_URL: ${{ vars.PLATFORM_API_URL }}
+          PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
+          IBM_QUANTUM_TOKEN: ${{ secrets.IBM_QUANTUM_TOKEN }}
+        run: >
+          python worker/pipeline.py hardware-submit
+          "${{ inputs.circuit_id }}" --provider ibm --shots 4096

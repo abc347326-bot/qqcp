@@ -1,0 +1,11 @@
+# Cloudflare Pages configuration example.
+# Secrets are set in the Pages dashboard (or `wrangler pages secret put`),
+# never committed: INGEST_TOKEN, SUPABASE_URL, SUPABASE_ANON_KEY,
+# SUPABASE_SERVICE_ROLE_KEY.
+name = "quantum-circuit-platform"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "."
+
+[[r2_buckets]]
+binding = "CIRCUITS"
+bucket_name = "quantum-circuits"

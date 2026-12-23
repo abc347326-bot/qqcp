@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Circuit Platform — prototype</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 900px; padding: 0 1rem; }
+  input { width: 100%; padding: .6rem; font-size: 1rem; box-sizing: border-box; }
+  .card { border: 1px solid #ddd; border-radius: 10px; padding: 1rem; margin: 1rem 0; }
+  .meta { color: #555; font-size: .9rem; }
+  pre { background: #f6f6f6; padding: .8rem; overflow-x: auto; font-size: .85rem; }
+  button { margin-top: .5rem; }
+  .cmp-row { display: grid; grid-template-columns: 210px 1fr 1fr 150px;
+             gap: .6rem; align-items: center; margin: .35rem 0; font-size: .88rem; }
+  .bar { background: #e5e7eb; border-radius: 4px; height: 14px; position: relative; }
+  .bar > div { height: 100%; border-radius: 4px; background: #4c6ef5; }
+  .bar.fid > div { background: #12b886; }
+  .cmp-head { font-weight: 600; color: #555; }
+</style>
+</head>
+<body>
+<h1>Quantum Circuit Platform</h1>
+<p>arXiv 論文のリポジトリから抽出・検証した量子回路の検索プロトタイプ。
+Thank you to arXiv for use of its open access interoperability.</p>
+<input id="q" type="search" placeholder="タイトル / ファイル名で検索 (例: bell, ghz)">
+<p><label><input id="commercial" type="checkbox"> 商用利用可（permissiveライセンス）のみ</label>
+<select id="license">
+  <option value="">ライセンス指定なし</option>
+  <option>MIT</option><option>Apache-2.0</option><option>BSD-3-Clause</option>
+  <option>BSD-2-Clause</option><option>GPL-3.0</option><option>LGPL-3.0</option>
+  <option>AGPL-3.0</option><option>MPL-2.0</option><option>CC0-1.0</option>
+  <option>unknown</option>
+</select></p>
+<div id="list"></div>
+<div id="detail"></div>
+<div class="card">
+  <h2>回路を手動投稿</h2>
+  <p class="meta">個人トークン（qcp_...）が必要です。投稿はワーカーが解析して登録します。</p>
+  <input id="sub-token" type="password" placeholder="個人トークン">
+  <input id="sub-arxiv" placeholder="arXiv ID (例: 2612.12345)">
+  <input id="sub-title" placeholder="論文タイトル">
+  <textarea id="sub-qasm" rows="8" style="width:100%"
+    placeholder="OPENQASM 3.0; ..."></textarea>
+  <button id="sub-send">投稿する</button>
+  <p class="meta" id="sub-result"></p>
+</div>
+<script>
+const list = document.getElementById('list'), detail = document.getElementById('detail');
+document.getElementById('sub-send').onclick = async () => {
+  const out = document.getElementById('sub-result');
+  const resp = await fetch('/api/submissions', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' +
+                document.getElementById('sub-token').value},
+    body: JSON.stringify({
+      arxiv_id: document.getElementById('sub-arxiv').value,
+      title: document.getElementById('sub-title').value,
+      qasm: document.getElementById('sub-qasm').value})});
+  out.textContent = JSON.stringify(await resp.json());
+};
+async function load(q = '') {
+  const params = new URLSearchParams({ q });
+  if (document.getElementById('commercial').checked) params.set('commercial', '1');
+  const license = document.getElementById('license').value;
+  if (license) params.set('license', license);
+  const rows = await (await fetch('/api/circuits?' + params)).json();
+  list.innerHTML = rows.length ? '' : '<p>まだ登録がありません。pipeline.py demo を実行してください。</p>';
+  for (const r of rows) {
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = `<strong></strong> <img alt="badge" src="/api/badge/${r.id}.svg">
+      <div class="meta">arXiv:${r.arxiv_id} · ${r.path} · ${r.num_qubits} qubits ·
+      depth ${r.depth} · gates ${r.gate_count} (2q: ${r.two_qubit_gates}) ·
+      license: ${r.license_spdx ?? 'none'} (商用: ${r.commercial_use})</div>
+      <button>回路図・QASM・シミュレーション結果</button>`;
+    div.querySelector('strong').textContent = r.title;
+    div.querySelector('button').onclick = () => show(r.id);
+    list.appendChild(div);
+  }
+}
+async function show(id) {
+  const r = await (await fetch('/api/circuits/' + id)).json();
+  // Circuit SVG is shown via <img>, never innerHTML: scripts inside an
+  // SVG loaded as an image do not run, and the file is also sanitized
+  // at ingest and served with a sandbox CSP.
+  detail.innerHTML = `<div class="card"><h2></h2><img class="circuit" alt="circuit diagram">
+    <h3>フレームワークで読み込む</h3>
+    <div class="fw-buttons"></div>
+    <pre class="snippet"></pre>
+    <button class="copy">コードをコピー</button>
+    <p class="meta snippet-notes"></p>
+    <h3>OpenQASM 3.0</h3><pre class="qasm"></pre>
+    <div class="params-obs"></div>
+    <h3>この回路を使っている論文・リポジトリ</h3>
+    <div class="sources">読み込み中…</div>
+    <h3>同じ構造（Ansatz）の回路群</h3>
+    <div class="structure">読み込み中…</div>
+    <h3>ユニタリ等価な回路</h3>
+    <div class="equivalence">読み込み中…</div>
+    <h3>VQE到達エネルギーランキング（同一Ansatz）</h3>
+    <div class="leaderboard">読み込み中…</div>
+    <h3>Claim / 修正提案</h3>
+    <div class="claims">読み込み中…</div>
+    <h3>マルチエンジン比較</h3>
+    <div class="comparison">読み込み中…</div>
+    <h3>Benchmark runs (${r.benchmarks.length})</h3><pre class="sim"></pre>
+    <p class="meta">badge: <code>/api/badge/${r.id}.svg</code> ·
+    share: <a class="share" target="_blank" rel="noopener"></a></p></div>`;
+  detail.querySelector('h2').textContent = r.title + ' / ' + r.path;
+  detail.querySelector('.circuit').src = r.svg_url;
+  detail.querySelector('.qasm').textContent = r.openqasm3;
+  const po = detail.querySelector('.params-obs');
+  if (r.is_parameterized || r.parameters || (r.observables ?? []).length) {
+    const h = document.createElement('h3');
+    h.textContent = 'パラメータ / Observable';
+    const pre2 = document.createElement('pre');
+    pre2.textContent = JSON.stringify({
+      is_parameterized: Boolean(r.is_parameterized),
+      parameters: r.parameters, observables: r.observables}, null, 2);
+    po.append(h, pre2);
+  }
+  detail.querySelector('.sim').textContent = JSON.stringify(r.benchmarks, null, 2);
+  const share = detail.querySelector('.share');
+  share.href = r.share_url; share.textContent = r.share_url;
+  // One-click framework snippets (Qiskit / Cirq / PennyLane / Braket),
+  // generated by the API with this circuit's QASM URLs baked in.
+  const buttons = detail.querySelector('.fw-buttons');
+  const pre = detail.querySelector('.snippet');
+  const notes = detail.querySelector('.snippet-notes');
+  let currentCode = '';
+  for (const [key, snip] of Object.entries(r.snippets)) {
+    const b = document.createElement('button');
+    b.textContent = snip.label;
+    b.onclick = () => {
+      currentCode = snip.code;
+      pre.textContent = '# ' + snip.install + '\n' + snip.code;
+      notes.textContent = snip.notes;
+    };
+    buttons.appendChild(b);
+    if (key === 'qiskit') b.click();
+  }
+  detail.querySelector('.copy').onclick = async (e) => {
+    try {
+      await navigator.clipboard.writeText(currentCode);
+      e.target.textContent = 'コピーしました';
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = currentCode; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); ta.remove();
+      e.target.textContent = 'コピーしました';
+    }
+    setTimeout(() => e.target.textContent = 'コードをコピー', 1500);
+  };
+  renderSources(id);
+  renderStructure(id);
+  renderEquivalence(id);
+  renderClaims(id);
+  renderLeaderboard(id);
+  renderComparison(id);
+  detail.scrollIntoView({ behavior: 'smooth' });
+}
+function sourceLine(r) {
+  const li = document.createElement('li');
+  const a = document.createElement('a');
+  a.href = '/?circuit=' + r.id;
+  a.textContent = `${r.title} / ${r.path}`;
+  li.append(a, document.createTextNode(
+    ` (arXiv:${r.arxiv_id}, license: ${r.license_spdx ?? 'none'}, 商用: ${r.commercial_use})`));
+  return li;
+}
+async function renderSources(id) {
+  const box = detail.querySelector('.sources');
+  const data = await (await fetch(`/api/circuits/${id}/sources`)).json();
+  box.innerHTML = '';
+  const ul = document.createElement('ul');
+  for (const r of data.sources) ul.appendChild(sourceLine(r));
+  box.append(ul);
+}
+async function renderStructure(id) {
+  const box = detail.querySelector('.structure');
+  const data = await (await fetch(`/api/circuits/${id}/structure`)).json();
+  box.innerHTML = '';
+  const p = document.createElement('p');
+  p.className = 'meta';
+  p.textContent = `structure_hash: ${data.structure_hash ?? '-'} · ` +
+    `${data.body_count} bodies / ${data.source_count} sources ` +
+    '(パラメータ違いの同一Ansatz)';
+  box.append(p);
+  const ul = document.createElement('ul');
+  for (const body of data.bodies) {
+    for (const r of body.sources) ul.appendChild(sourceLine(r));
+  }
+  box.append(ul);
+}
+async function renderEquivalence(id) {
+  const el = detail.querySelector('.equivalence');
+  const r = await (await fetch(`/api/circuits/${id}/equivalence`)).json();
+  el.textContent = r.unitary_hash
+    ? `unitary_hash ${r.unitary_hash.slice(0, 16)}… · 等価な回路 ${r.count} 件: ` +
+      r.equivalent.map(e => `${e.arxiv_id}/${e.path}`).join(', ')
+    : (r.note ?? '等価判定不可');
+}
+async function renderClaims(id) {
+  const el = detail.querySelector('.claims');
+  const r = await (await fetch(`/api/circuits/${id}/claims`)).json();
+  el.textContent = r.claims.length
+    ? r.claims.map(c => `#${c.id} ${c.claimant} [${c.status}] ${c.note ?? ''}`).join('\n')
+    : 'まだClaimはありません（qcp claim で申請できます）';
+}
+async function renderLeaderboard(id) {
+  const el = detail.querySelector('.leaderboard');
+  const r = await (await fetch(`/api/circuits/${id}/leaderboard`)).json();
+  el.textContent = r.ranking?.length
+    ? r.ranking.map(e => `#${e.rank} E=${e.best_energy} ${e.title} ` +
+        `(arXiv:${e.arxiv_id}) params:${e.has_parameters ? '有' : '無'} ` +
+        `weights:${e.has_weights ? '有' : '無'} benchmarks:${e.benchmark_runs ?? '-'}` +
+        ` → qcp.load("${e.id}", with_data=True)`).join('\n')
+    : 'エネルギー記録がまだありません';
+}
+async function renderComparison(id) {
+  const box = detail.querySelector('.comparison');
+  const data = await (await fetch(`/api/circuits/${id}/comparison`)).json();
+  const ok = data.runs.filter(r => r.status === 'ok');
+  const maxLog = Math.max(...ok.map(r => Math.log10((r.runtime_ms ?? 0) + 1)), 1);
+  box.innerHTML = `<div class="cmp-row cmp-head"><span>engine / backend</span>
+    <span>実行時間 (log)</span><span>忠実度 vs 理想</span><span>ノイズ / TVD</span></div>`;
+  for (const r of data.runs) {
+    const row = document.createElement('div');
+    row.className = 'cmp-row';
+    const name = document.createElement('span');
+    name.textContent = `${r.engine} / ${r.backend ?? '-'}` +
+      (r.is_reference ? ' (基準)' : '');
+    row.appendChild(name);
+    if (r.status !== 'ok') {
+      const span = document.createElement('span');
+      span.style.gridColumn = '2 / 5';
+      span.textContent = `${r.status}: ${r.reason ?? ''}`;
+      row.appendChild(span);
+    } else {
+      const runtime = document.createElement('div');
+      runtime.className = 'bar';
+      runtime.innerHTML = `<div style="width:${Math.log10((r.runtime_ms ?? 0) + 1) / maxLog * 100}%"></div>`;
+      runtime.title = `${r.runtime_ms} ms`;
+      const fid = document.createElement('div');
+      fid.className = 'bar fid';
+      fid.innerHTML = `<div style="width:${(r.fidelity_vs_ideal ?? 0) * 100}%"></div>`;
+      fid.title = `fidelity ${r.fidelity_vs_ideal}`;
+      const meta = document.createElement('span');
+      const expText = Object.values(r.expectations ?? {})
+        .map(e => `<H>=${e.value ?? '-'} (err ${e.error ?? '-'})`).join(' ');
+      meta.textContent = `${r.noise} · F=${r.fidelity_vs_ideal ?? '-'} · ` +
+        `TVD=${r.tvd_vs_ideal ?? '-'} · ${r.runtime_ms ?? '-'}ms` +
+        (expText ? ` · ${expText}` : '');
+      row.append(runtime, fid, meta);
+    }
+    box.appendChild(row);
+  }
+  const note = document.createElement('p');
+  note.className = 'meta';
+  note.textContent = data.metric +
+    (data.reference ? ` / reference: ${data.reference.engine}` : '');
+  box.appendChild(note);
+}
+document.getElementById('q').addEventListener('input', e => load(e.target.value));
+document.getElementById('commercial').addEventListener('change',
+  () => load(document.getElementById('q').value));
+document.getElementById('license').addEventListener('change',
+  () => load(document.getElementById('q').value));
+load().then(() => {
+  const id = new URLSearchParams(location.search).get('circuit');
+  if (id) show(id);
+});
+</script>
+</body>
+</html>

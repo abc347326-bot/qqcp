@@ -1,0 +1,10 @@
+# Production / GitHub Actions path. The prototype also runs without these
+# via the built-in statevector fallback (common gate subset, <=20 qubits).
+qiskit>=2.0
+qiskit-aer>=0.17
+
+# OGP card rasterisation (worker/og_image.py)
+pillow>=10
+
+# Multi-engine benchmarks: Stim (Clifford) runner
+stim>=1.13

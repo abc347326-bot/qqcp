@@ -1,0 +1,5 @@
+data/
+__pycache__/
+*.result.json
+*.result.svg
+records.json

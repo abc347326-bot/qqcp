@@ -1,0 +1,99 @@
+name: weekly-collect
+
+# Weekly crawl.  Three jobs on purpose, secrets and untrusted code never
+# share a job:
+#   collect          network access, reads UNTRUSTED paper repositories
+#                    (AST scan + .qasm only, repo code never executed),
+#                    no platform secrets.
+#   sandbox-validate executes AST-detected Python candidates, but only
+#                    inside a network-off, resource-limited Docker
+#                    container (worker/Dockerfile.sandbox); this job
+#                    itself also has no platform secrets.
+#   upload           the only job that sees PLATFORM_API_TOKEN; it only
+#                    reads the records artifact produced above.
+on:
+  schedule:
+    - cron: "17 3 * * 1"   # Mondays 03:17 UTC (off-peak, avoids :00 pile-up)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: worker/requirements.txt
+      - run: pip install -r worker/requirements.txt
+      - name: Collect and extract (no platform secrets, no repo code execution)
+        env:
+          # Read-only (workflow permissions: contents: read).  Needed
+          # because the unauthenticated GitHub API limit is 60 req/hour,
+          # which ~15 paper repos already exhaust.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          python worker/pipeline.py collect-candidates
+          --query 'cat:quant-ph AND all:"quantum circuit"'
+          --max-results 100
+          --out bundles.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circuit-bundles
+          path: bundles.json
+          retention-days: 7
+
+  sandbox-validate:
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: worker/requirements.txt
+      - run: pip install -r worker/requirements.txt
+      - name: CJK font for OGP cards (Japanese paper titles)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      - name: Build sandbox image for untrusted candidate execution
+        run: docker build -t qcp-sandbox -f worker/Dockerfile.sandbox worker
+      - uses: actions/download-artifact@v4
+        with:
+          name: circuit-bundles
+      - name: Recover circuits in sandbox, validate, build records
+        env:
+          SANDBOX_DOCKER_IMAGE: qcp-sandbox
+        run: >
+          python worker/pipeline.py sandbox-records bundles.json
+          --out records.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: circuit-records
+          path: records.json
+          retention-days: 7
+
+  upload:
+    needs: sandbox-validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production   # optional: require approval before token use
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: circuit-records
+      - name: POST records to the platform API
+        env:
+          PLATFORM_API_URL: ${{ vars.PLATFORM_API_URL }}
+          PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
+        run: python worker/pipeline.py upload-records records.json
