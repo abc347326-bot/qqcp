@@ -3,8 +3,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "qcp"
-version = "0.1.0"
+name = "quantum-circuits"
+version = "0.2.0"
 description = "CLI client for the quantum circuit platform: analyse QASM locally, register circuits, run benchmarks"
 readme = "README.md"
 requires-python = ">=3.10"

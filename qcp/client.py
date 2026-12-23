@@ -1,4 +1,4 @@
-﻿"""One-line circuit loading: qc = qcp.load("circuit_id", framework="qiskit").
+"""One-line circuit loading: qc = qcp.load("circuit_id", framework="qiskit").
 
 Fetches the circuit (and, by default, its hosted optimal parameters /
 weights) from the platform API and returns a ready-to-run object in
@@ -26,17 +26,17 @@ import urllib.request
 def _base(api_url: str | None) -> str:
     return (api_url or os.environ.get("QCP_API_URL")
             or os.environ.get("PLATFORM_API_URL")
-            or "http://127.0.0.1:8787").rstrip("/")
+            or "https://quantum-circuits.pages.dev").rstrip("/")
 
 
 def _get_json(url: str):
-    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "quantum-circuits/0.2.0"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read())
 
 
 def _get_text(url: str) -> str:
-    req = urllib.request.Request(url)
+    req = urllib.request.Request(url, headers={"User-Agent": "quantum-circuits/0.2.0"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         return resp.read().decode()
 
