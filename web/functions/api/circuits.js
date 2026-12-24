@@ -10,7 +10,10 @@ export async function onRequestGet({ request, env }) {
             "license_spdx,commercial_use,content_hash,structure_hash," +
             "num_qubits,num_clbits,depth,gate_count," +
             "two_qubit_gates,svg_key,qasm_key,qasm2_key,og_key,latest_engine,latest_status",
-    order: "discovered_at.desc", limit: "100",
+    order: ({depth_asc:"depth.asc",depth_desc:"depth.desc",
+      gates_asc:"gate_count.asc",gates_desc:"gate_count.desc",
+      qubits_asc:"num_qubits.asc",qubits_desc:"num_qubits.desc"})[search.get("sort")]
+      ?? "discovered_at.desc", limit: "100",
   });
   if (q) params.set("or", `(title.ilike.*${q}*,path.ilike.*${q}*)`);
   if (["1", "yes", "true"].includes(search.get("commercial") ?? "")) {

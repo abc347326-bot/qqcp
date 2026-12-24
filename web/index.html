@@ -136,6 +136,10 @@
       <option value="21-999">21+</option></select>
     <span class="filter-label" data-k="depthAny"></span> <select id="depth"><option value=""></option><option value="10">depth &le;10</option>
       <option value="50">depth &le;50</option><option value="200">depth &le;200</option></select>
+    <span class="filter-label">Ranking</span> <select id="sort">
+      <option value="">newest</option><option value="depth_asc">depth ↑</option>
+      <option value="gates_asc">gates ↑</option><option value="qubits_desc">qubits ↓</option>
+      <option value="depth_desc">depth ↓</option></select>
   </p>
 </section>
 <div class="stats" id="stats"></div>
@@ -364,6 +368,8 @@ async function load(q = '') {
     params.set('qubits_min', lo); params.set('qubits_max', hi); }
   const dp = document.getElementById('depth').value;
   if (dp) params.set('depth_max', dp);
+  const sort = document.getElementById('sort').value;
+  if (sort) params.set('sort', sort);
   list.innerHTML = '<div class="spinner" role="status" aria-label="' + t('loading') + '"></div>';
   const url = new URL(location); url.searchParams.set('q', q);
   if (params.get('commercial')) url.searchParams.set('commercial', '1');
@@ -476,7 +482,7 @@ async function show(id) {
     <pre class="snippet"></pre>
     <button class="copy">コードをコピー</button>
     <p class="meta snippet-notes"></p>
-    <h3>OpenQASM 3.0</h3><textarea class="qasm-edit" rows="12" spellcheck="false" style="width:100%;font-family:monospace"></textarea><button class="sim-run"></button> <button class="shots-run"></button> <button class="fork-btn"></button><p class="meta sim-note"></p><div class="sim-out"></div>
+    <h3>OpenQASM 3.0</h3><textarea class="qasm-edit" rows="12" spellcheck="false" style="width:100%;font-family:monospace"></textarea><button class="sim-run"></button> <button class="shots-run"></button> <button class="fork-btn"></button> <input class="diff-id" placeholder="compare circuit id" size="18"> <button class="diff-btn">Diff</button><div class="diff-out"></div><p class="meta sim-note"></p><div class="sim-out"></div>
     <div class="params-obs"></div>
     <details><summary><b>この回路を使っている論文・リポジトリ</b></summary>
     <div class="sources">読み込み中…</div></details>
@@ -503,6 +509,20 @@ async function show(id) {
   shotsBtn.textContent = '1024 shots';
   const forkBtn = detail.querySelector('.fork-btn');
   forkBtn.textContent = 'Fork / 改良して投稿';
+  detail.querySelector('.diff-btn').onclick = async () => {
+    const otherId = detail.querySelector('.diff-id').value.trim();
+    const out = detail.querySelector('.diff-out');
+    if (!otherId) return;
+    const o = await (await fetch('/api/circuits/' + otherId)).json();
+    const row = (k, a, b) => `<tr><td>${k}</td><td>${a}</td><td>${b}</td>` +
+      `<td>${(b - a) > 0 ? '+' : ''}${b - a}</td></tr>`;
+    out.innerHTML = '<table><tr><th></th><th>this</th><th>other</th><th>Δ</th></tr>' +
+      row('qubits', r.num_qubits, o.num_qubits) +
+      row('depth', r.depth, o.depth) +
+      row('gates', r.gate_count, o.gate_count) +
+      row('2q gates', r.two_qubit_gates, o.two_qubit_gates) + '</table>' +
+      `<p class="meta">same structure: ${r.structure_hash === o.structure_hash}</p>`;
+  };
   forkBtn.onclick = () => {
     document.getElementById('sub-title').value = 'Fork of ' + r.title;
     document.getElementById('sub-qasm').value =
@@ -692,7 +712,7 @@ document.getElementById('q').addEventListener('input', e => {
 });
 document.getElementById('commercial').addEventListener('change',
   () => load(document.getElementById('q').value));
-for (const fid of ['algo', 'qubits', 'depth'])
+for (const fid of ['algo', 'qubits', 'depth', 'sort'])
   document.getElementById(fid).addEventListener('change',
     () => load(document.getElementById('q').value));
 document.getElementById('license').addEventListener('change',
