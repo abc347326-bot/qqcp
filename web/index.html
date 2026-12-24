@@ -64,6 +64,24 @@
            font-size:.88rem; text-align:center; padding:1.6rem 1rem; }
   @media (max-width:640px){ .hero h1{font-size:1.9rem} nav.main{display:none}
     .cmp-row{grid-template-columns:120px 1fr 1fr 90px} }
+  .tag { display:inline-block; background:var(--soft); border:1px solid var(--line);
+         border-radius:999px; padding:.12rem .6rem; font-size:.78rem; margin:.35rem .3rem 0 0; }
+  .tag.ok { border-color:#12b886; color:#087f5b; }
+  .empty { grid-column:1/-1; text-align:center; color:var(--muted);
+           border:1px dashed var(--line); border-radius:12px; padding:2.5rem 1rem; }
+  .spinner { width:26px; height:26px; border:3px solid var(--line);
+             border-top-color:var(--accent); border-radius:50%;
+             animation:spin .8s linear infinite; margin:2rem auto; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .stats { display:flex; gap:2rem; justify-content:center; margin-top:1.4rem;
+           color:var(--muted); font-size:.92rem; }
+  .stats b { color:var(--ink); font-size:1.15rem; }
+  body.dark { --ink:#e5e7eb; --muted:#9ca3af; --line:#374151; --bg:#111827; --soft:#1f2937; }
+  body.dark header.top { background:rgba(17,24,39,.92); }
+  body.dark .card, body.dark .card button, body.dark .fw-buttons button { background:#1f2937; color:var(--ink); }
+  body.dark input, body.dark textarea, body.dark select { background:#1f2937; color:var(--ink); }
+  .icon-btn { background:none; border:1px solid var(--line); border-radius:999px;
+              padding:.35rem .8rem; cursor:pointer; color:var(--ink); font-size:.88rem; }
 </style>
 </head>
 <body>
@@ -72,6 +90,8 @@
   <nav class="main"><a href="/">Circuits</a><a href="#submit">Submit</a>
     <a href="https://github.com/abc347326-bot/qqcp" target="_blank" rel="noopener">GitHub</a></nav>
   <div class="spacer"></div>
+  <button class="icon-btn" id="lang-btn">EN</button>
+  <button class="icon-btn" id="theme-btn">🌙</button>
   <button class="btn" onclick="document.getElementById('q').focus()">Search</button>
 </div></header>
 <main>
@@ -91,6 +111,7 @@
   <option>unknown</option>
 </select></p>
 </section>
+<div class="stats" id="stats"></div>
 <h2 class="section-title">Circuits</h2>
 <p class="section-sub">検証済みベンチマーク付きの回路一覧</p>
 <div id="list"></div>
@@ -108,6 +129,62 @@
 </div>
 <script>
 const list = document.getElementById('list'), detail = document.getElementById('detail');
+const I18N = {
+  ja: { hero:'量子コミュニティが回路を<br>構築するプラットフォーム',
+    heroSub:'arXiv 論文のリポジトリから抽出・検証した量子回路を検索し、Qiskit / Cirq / PennyLane / Braket でそのまま読み込めます。',
+    search:'回路を検索 (例: bell, ghz, vqe)  [/ キー]',
+    commercial:'商用利用可（permissiveライセンス）のみ', circuitsSub:'検証済みベンチマーク付きの回路一覧',
+    empty:'まだ登録がありません。週次クロールで回路が追加されます。',
+    detailBtn:'回路図・QASM・シミュレーション結果', commercialTag:'商用', qubits:'量子ビット',
+    submit:'回路を手動投稿', submitNote:'個人トークン（qcp_...）が必要です。投稿はワーカーが解析して登録します。',
+    token:'個人トークン', title:'論文タイトル', send:'投稿する',
+    statsCircuits:'登録回路', statsPapers:'論文', loading:'読み込み中…' },
+  en: { hero:'The platform where the<br>quantum community builds circuits',
+    heroSub:'Search verified quantum circuits extracted from arXiv paper repositories, and load them directly in Qiskit / Cirq / PennyLane / Braket.',
+    search:'Search circuits (e.g. bell, ghz, vqe)  [/ key]',
+    commercial:'Commercial use only (permissive license)', circuitsSub:'Circuits with verified benchmarks',
+    empty:'No circuits yet. The weekly crawl will add them.',
+    detailBtn:'Diagram, QASM & simulation', commercialTag:'commercial', qubits:'qubits',
+    submit:'Submit a circuit', submitNote:'A personal token (qcp_...) is required. A worker analyses and registers submissions.',
+    token:'Personal token', title:'Paper title', send:'Submit',
+    statsCircuits:'circuits', statsPapers:'papers', loading:'Loading…' },
+};
+let lang = localStorage.getItem('qcp-lang') ||
+  ((navigator.language || 'ja').startsWith('ja') ? 'ja' : 'en');
+const t = k => I18N[lang][k] ?? k;
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelector('.hero h1').innerHTML = t('hero');
+  document.querySelector('.hero p').textContent = t('heroSub');
+  document.getElementById('q').placeholder = t('search');
+  document.querySelector('.filters label').lastChild.textContent = ' ' + t('commercial');
+  document.querySelector('.section-sub').textContent = t('circuitsSub');
+  document.querySelector('#submit h2').textContent = t('submit');
+  document.querySelector('#submit .meta').textContent = t('submitNote');
+  document.getElementById('sub-token').placeholder = t('token');
+  document.getElementById('sub-title').placeholder = t('title');
+  document.getElementById('sub-send').textContent = t('send');
+  document.getElementById('lang-btn').textContent = lang === 'ja' ? 'EN' : '日本語';
+}
+document.getElementById('lang-btn').onclick = () => {
+  lang = lang === 'ja' ? 'en' : 'ja';
+  localStorage.setItem('qcp-lang', lang); applyLang(); load(document.getElementById('q').value);
+};
+const themeBtn = document.getElementById('theme-btn');
+function applyTheme(dark) {
+  document.body.classList.toggle('dark', dark);
+  themeBtn.textContent = dark ? '☀️' : '🌙';
+  localStorage.setItem('qcp-theme', dark ? 'dark' : 'light');
+}
+themeBtn.onclick = () => applyTheme(!document.body.classList.contains('dark'));
+applyTheme(localStorage.getItem('qcp-theme') === 'dark' ||
+  (!localStorage.getItem('qcp-theme') && matchMedia('(prefers-color-scheme: dark)').matches));
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+    e.preventDefault(); document.getElementById('q').focus();
+  }
+});
+
 document.getElementById('sub-send').onclick = async () => {
   const out = document.getElementById('sub-result');
   const resp = await fetch('/api/submissions', {
@@ -126,16 +203,31 @@ async function load(q = '') {
   if (document.getElementById('commercial').checked) params.set('commercial', '1');
   const license = document.getElementById('license').value;
   if (license) params.set('license', license);
+  list.innerHTML = '<div class="spinner" role="status" aria-label="' + t('loading') + '"></div>';
+  const url = new URL(location); url.searchParams.set('q', q);
+  if (params.get('commercial')) url.searchParams.set('commercial', '1');
+  else url.searchParams.delete('commercial');
+  if (license) url.searchParams.set('license', license);
+  else url.searchParams.delete('license');
+  history.replaceState(null, '', url);
   const rows = await (await fetch('/api/circuits?' + params)).json();
-  list.innerHTML = rows.length ? '' : '<p>まだ登録がありません。pipeline.py demo を実行してください。</p>';
+  const papers = new Set(rows.map(r => r.arxiv_id)).size;
+  document.getElementById('stats').innerHTML =
+    `<span><b>${rows.length}</b> ${t('statsCircuits')}</span>` +
+    `<span><b>${papers}</b> ${t('statsPapers')}</span>`;
+  list.innerHTML = rows.length ? '' : `<div class="empty">${t('empty')}</div>`;
   for (const r of rows) {
     const div = document.createElement('div');
     div.className = 'card';
     div.innerHTML = `<strong></strong> <img alt="badge" src="/api/badge/${r.id}.svg">
       <div class="meta">arXiv:${r.arxiv_id} · ${r.path} · ${r.num_qubits} qubits ·
       depth ${r.depth} · gates ${r.gate_count} (2q: ${r.two_qubit_gates}) ·
-      license: ${r.license_spdx ?? 'none'} (商用: ${r.commercial_use})</div>
-      <button>回路図・QASM・シミュレーション結果</button>`;
+      license: ${r.license_spdx ?? 'none'}</div>
+      <div><span class="tag">${r.num_qubits} ${t('qubits')}</span>` +
+      `<span class="tag">depth ${r.depth}</span>` +
+      `<span class="tag ${r.commercial_use === 'yes' ? 'ok' : ''}">${r.license_spdx ?? 'unknown'}</span>` +
+      `<span class="tag">${t('commercialTag')}: ${r.commercial_use}</span></div>
+      <button>${t('detailBtn')}</button>`;
     div.querySelector('strong').textContent = r.title;
     div.querySelector('button').onclick = () => show(r.id);
     list.appendChild(div);
@@ -324,12 +416,23 @@ async function renderComparison(id) {
     (data.reference ? ` / reference: ${data.reference.engine}` : '');
   box.appendChild(note);
 }
-document.getElementById('q').addEventListener('input', e => load(e.target.value));
+let debounce;
+document.getElementById('q').addEventListener('input', e => {
+  clearTimeout(debounce);
+  debounce = setTimeout(() => load(e.target.value), 250);
+});
 document.getElementById('commercial').addEventListener('change',
   () => load(document.getElementById('q').value));
 document.getElementById('license').addEventListener('change',
   () => load(document.getElementById('q').value));
-load().then(() => {
+applyLang();
+{
+  const init = new URLSearchParams(location.search);
+  document.getElementById('q').value = init.get('q') ?? '';
+  document.getElementById('commercial').checked = init.get('commercial') === '1';
+  document.getElementById('license').value = init.get('license') ?? '';
+}
+load(document.getElementById('q').value).then(() => {
   const id = new URLSearchParams(location.search).get('circuit');
   if (id) show(id);
 });
