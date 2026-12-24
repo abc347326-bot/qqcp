@@ -1,0 +1,14 @@
+name: Quantum Circuits badge
+description: Measure QASM circuits (qubits/depth/gates) and update README badge + table
+inputs:
+  readme:
+    description: README file to update
+    default: README.md
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - shell: bash
+      run: python "${{ github.action_path }}/tools/badge_ci.py" --readme "${{ inputs.readme }}"
