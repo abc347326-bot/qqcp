@@ -82,6 +82,15 @@
   body.dark input, body.dark textarea, body.dark select { background:#1f2937; color:var(--ink); }
   .icon-btn { background:none; border:1px solid var(--line); border-radius:999px;
               padding:.35rem .8rem; cursor:pointer; color:var(--ink); font-size:.88rem; }
+  .trending { display:flex; gap:.6rem; flex-wrap:wrap; justify-content:center; margin-top:1.2rem; }
+  .trending .chip { border:1px solid var(--line); border-radius:999px; padding:.3rem .9rem;
+                    font-size:.88rem; cursor:pointer; background:var(--soft); color:var(--ink); }
+  .trending .chip:hover { border-color:var(--accent); }
+  .features { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+              gap:1rem; margin:2rem 0; }
+  .features .card h3 { margin:.2rem 0 .5rem; }
+  .features .card p { color:var(--muted); line-height:1.6; margin:0; font-size:.93rem; }
+  .lib-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:1rem; }
 </style>
 </head>
 <body>
@@ -102,6 +111,7 @@
   <div class="searchbox">
     <input id="q" type="search" placeholder="回路を検索 (例: bell, ghz, vqe)">
   </div>
+  <div class="trending" id="trending"></div>
   <p class="filters"><label><input id="commercial" type="checkbox"> 商用利用可（permissiveライセンス）のみ</label>
 <select id="license">
   <option value="">ライセンス指定なし</option>
@@ -110,15 +120,34 @@
   <option>AGPL-3.0</option><option>MPL-2.0</option><option>CC0-1.0</option>
   <option>unknown</option>
 </select></p>
+  <p class="filters">
+    <select id="algo"><option value=""></option><option>VQE</option><option>QAOA</option>
+      <option>Grover</option><option>QFT</option><option>ansatz</option><option>Bell</option>
+      <option>GHZ</option></select>
+    <select id="qubits"><option value=""></option><option value="1-4">1-4</option>
+      <option value="5-10">5-10</option><option value="11-20">11-20</option>
+      <option value="21-999">21+</option></select>
+    <select id="depth"><option value=""></option><option value="10">depth &le;10</option>
+      <option value="50">depth &le;50</option><option value="200">depth &le;200</option></select>
+  </p>
 </section>
 <div class="stats" id="stats"></div>
-<h2 class="section-title">Circuits</h2>
+<section class="features" id="features"></section>
+<h2 class="section-title" id="lib-title"></h2>
+<p class="section-sub" id="lib-sub"></p>
+<section class="lib-grid" id="lib-grid" style="margin-bottom:2rem"></section>
+<section class="card" id="guide" style="margin-top:1.5rem">
+  <h2 id="guide-title"></h2>
+  <div id="guide-body" class="meta" style="font-size:.95rem"></div>
+</section>
+<h2 class="section-title" id="circuits-title">Circuits</h2>
 <p class="section-sub">検証済みベンチマーク付きの回路一覧</p>
 <div id="list"></div>
 <div id="detail"></div>
 <div class="card" id="submit" style="margin-top:2.5rem">
   <h2>回路を手動投稿</h2>
   <p class="meta">個人トークン（qcp_...）が必要です。投稿はワーカーが解析して登録します。</p>
+  <details id="token-guide" style="margin:.6rem 0"><summary id="token-guide-title" style="cursor:pointer"></summary><div id="token-guide-body" class="meta" style="font-size:.92rem"></div></details>
   <input id="sub-token" type="password" placeholder="個人トークン">
   <input id="sub-arxiv" placeholder="arXiv ID (例: 2612.12345)">
   <input id="sub-title" placeholder="論文タイトル">
@@ -138,7 +167,34 @@ const I18N = {
     detailBtn:'回路図・QASM・シミュレーション結果', commercialTag:'商用', qubits:'量子ビット',
     submit:'回路を手動投稿', submitNote:'個人トークン（qcp_...）が必要です。投稿はワーカーが解析して登録します。',
     token:'個人トークン', title:'論文タイトル', send:'投稿する',
-    statsCircuits:'登録回路', statsPapers:'論文', loading:'読み込み中…' },
+    statsCircuits:'登録回路', statsPapers:'論文', loading:'読み込み中…',
+    trending:'今週のトレンド', features:[
+      ['コラボレーションプラットフォーム','論文リポジトリから抽出した回路を、検証済みベンチマーク付きで無制限に公開・共有できます。'],
+      ['速く動かす','qcp.load の1行で Qiskit / Cirq / PennyLane / Braket に読み込み。最適化済みパラメータと重みも一緒についてきます。'],
+      ['あらゆる形式を探索','OpenQASM 3.0 / 2.0、Braket方言、回路図SVG、バッジ、データセット一括取得に対応。'],
+      ['実績を積む','Claimで著者として名乗り、コミュニティベンチマークやVQEランキングで貢献が見える形になります。']],
+    libTitle:'量子ツールチェーンと一緒に',
+    libSub:'回路は単体ではなく、エコシステムの中で使われます。',
+    libs:[['qcp.load','1行で回路を取得するPythonクライアント'],
+      ['OpenQASM 3.0','正規化・ハッシュ化された標準形式'],
+      ['マルチエンジン比較','Aer / Stim / 状態ベクトルの忠実度比較'],
+      ['VQEランキング','検証済みエネルギーだけを順位付け'],
+      ['実機ジョブ','非同期submit/pollで実ハードウェア実行'],
+      ['バッジ & 共有','READMEに貼れる動的SVGバッジとOGP']],
+    navCircuits:'回路一覧', navSubmit:'投稿', navSearch:'検索', circuitsTitle:'回路一覧',
+    licenseAny:'ライセンス指定なし', algoAny:'アルゴリズム', qubitsAny:'量子ビット数', depthAny:'深さ', copyQasm:'QASMをコピー', copied:'コピーしました', simulate:'簡易シミュレータで実行', simNote:'ブラウザ内状態ベクトル（10量子ビットまで、主要ゲートのみ）', guideTitle:'はじめての方へ',
+    guideBody:'<ol style="line-height:1.9;margin:.4rem 0;padding-left:1.3rem">'
+      + '<li><b>検索する</b> — 上の検索ボックスに回路名や論文名を入れます。例: <code>bell</code>、<code>ghz</code>、<code>vqe</code>、<code>qaoa</code>。空欄なら全件表示です。</li>'
+      + '<li><b>絞り込む</b> — 商用利用したい場合は「商用利用可のみ」にチェック。ライセンス（MIT / Apache-2.0 など）でも絞れます。ライセンス不明の回路は商用利用不可として扱います。</li>'
+      + '<li><b>詳細を見る</b> — カードのボタンで回路図、OpenQASM、ベンチマーク結果、同じ構造の回路群が見られます。</li>'
+      + '<li><b>コードで使う</b> — 詳細画面のスニペットをコピーするか、<code>pip install git+https://github.com/abc347326-bot/qqcp.git</code> のあと <code>import qcp; qc = qcp.load("回路ID")</code> で1行取得できます。</li></ol>'
+      + '<p>検索のコツ: ファイル名の一部でも当たります（例: <code>ansatz</code>）。検索条件はURLに入るので、そのまま共有できます。</p>',
+    tokenGuideTitle:'個人トークンの取得方法',
+    tokenGuideBody:'<ol style="line-height:1.9;margin:.4rem 0;padding-left:1.3rem">'
+      + '<li>個人トークンは、投稿やベンチマーク提出に使う <code>qcp_</code> で始まる文字列です。</li>'
+      + '<li>現在は管理者発行制です。発行を希望する場合はサイト管理者に連絡してください（GitHubリポジトリのIssueでも可）。</li>'
+      + '<li>受け取ったトークンはこの欄に貼るだけです。ブラウザには保存されません。</li>'
+      + '<li>トークンを他人に共有しないでください。漏れた場合は管理者に連絡すれば失効できます。</li></ol>' },
   en: { hero:'The platform where the<br>quantum community builds circuits',
     heroSub:'Search verified quantum circuits extracted from arXiv paper repositories, and load them directly in Qiskit / Cirq / PennyLane / Braket.',
     search:'Search circuits (e.g. bell, ghz, vqe)  [/ key]',
@@ -147,7 +203,34 @@ const I18N = {
     detailBtn:'Diagram, QASM & simulation', commercialTag:'commercial', qubits:'qubits',
     submit:'Submit a circuit', submitNote:'A personal token (qcp_...) is required. A worker analyses and registers submissions.',
     token:'Personal token', title:'Paper title', send:'Submit',
-    statsCircuits:'circuits', statsPapers:'papers', loading:'Loading…' },
+    statsCircuits:'circuits', statsPapers:'papers', loading:'Loading…',
+    trending:'Trending this week', features:[
+      ['The collaboration platform','Publish and share circuits extracted from paper repositories, with verified benchmarks attached.'],
+      ['Move faster','One line with qcp.load into Qiskit / Cirq / PennyLane / Braket, optimised parameters and weights included.'],
+      ['Explore all formats','OpenQASM 3.0 / 2.0, Braket dialect, diagram SVG, badges and full dataset bundles.'],
+      ['Build your portfolio','Claim authorship, contribute community benchmarks, and show up on the VQE leaderboard.']],
+    libTitle:'Built with the quantum toolchain',
+    libSub:'Circuits live inside an ecosystem, not alone.',
+    libs:[['qcp.load','Python client, one line per circuit'],
+      ['OpenQASM 3.0','Canonicalised, hashed standard form'],
+      ['Multi-engine comparison','Fidelity across Aer / Stim / statevector'],
+      ['VQE leaderboard','Ranked by verified energy only'],
+      ['Hardware jobs','Async submit/poll on real devices'],
+      ['Badges & sharing','Dynamic SVG badges and OGP cards']],
+    navCircuits:'Circuits', navSubmit:'Submit', navSearch:'Search', circuitsTitle:'Circuits',
+    licenseAny:'Any license', algoAny:'Algorithm', qubitsAny:'Qubits', depthAny:'Depth', copyQasm:'Copy QASM', copied:'Copied', simulate:'Run mini simulator', simNote:'In-browser statevector (up to 10 qubits, common gates)', guideTitle:'Getting started',
+    guideBody:'<ol style="line-height:1.9;margin:.4rem 0;padding-left:1.3rem">'
+      + '<li><b>Search</b> — type a circuit or paper name above, e.g. <code>bell</code>, <code>ghz</code>, <code>vqe</code>, <code>qaoa</code>. Empty shows everything.</li>'
+      + '<li><b>Filter</b> — tick commercial-use only for permissive licenses, or pick a license (MIT / Apache-2.0). Unknown license means not commercially usable.</li>'
+      + '<li><b>Inspect</b> — open a card for the diagram, OpenQASM, benchmarks and same-structure circuits.</li>'
+      + '<li><b>Use in code</b> — copy a snippet, or pip install from GitHub then <code>import qcp; qc = qcp.load("circuit_id")</code>.</li></ol>'
+      + '<p>Tip: partial file names match too (e.g. <code>ansatz</code>). Search conditions live in the URL for sharing.</p>',
+    tokenGuideTitle:'How to get a personal token',
+    tokenGuideBody:'<ol style="line-height:1.9;margin:.4rem 0;padding-left:1.3rem">'
+      + '<li>A personal token starts with <code>qcp_</code> and is used for submissions and benchmark contributions.</li>'
+      + '<li>Tokens are issued by the site admin. Contact the admin or open a GitHub issue to request one.</li>'
+      + '<li>Paste it below; it is not stored in your browser.</li>'
+      + '<li>Do not share it. If it leaks, ask the admin to revoke it.</li></ol>' },
 };
 let lang = localStorage.getItem('qcp-lang') ||
   ((navigator.language || 'ja').startsWith('ja') ? 'ja' : 'en');
@@ -165,6 +248,32 @@ function applyLang() {
   document.getElementById('sub-title').placeholder = t('title');
   document.getElementById('sub-send').textContent = t('send');
   document.getElementById('lang-btn').textContent = lang === 'ja' ? 'EN' : '日本語';
+  document.querySelectorAll('nav.main a')[0].textContent = t('navCircuits');
+  document.querySelectorAll('nav.main a')[1].textContent = t('navSubmit');
+  document.querySelector('.btn').textContent = t('navSearch');
+  document.getElementById('circuits-title').textContent = t('circuitsTitle');
+  document.querySelector('#license option').textContent = t('licenseAny');
+  document.querySelector('#algo option').textContent = t('algoAny');
+  document.querySelector('#qubits option').textContent = t('qubitsAny');
+  document.querySelector('#depth option').textContent = t('depthAny');
+  document.getElementById('guide-title').textContent = t('guideTitle');
+  document.getElementById('guide-body').innerHTML = t('guideBody');
+  document.getElementById('token-guide-title').textContent = t('tokenGuideTitle');
+  document.getElementById('token-guide-body').innerHTML = t('tokenGuideBody');
+  const trend = document.getElementById('trending');
+  trend.innerHTML = `<span class="meta">${t('trending')}:</span>` +
+    ['VQE','QAOA','GHZ','ansatz','Grover'].map(k =>
+      `<button class="chip" data-k="${k}">${k}</button>`).join('');
+  trend.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+    document.getElementById('q').value = c.dataset.k; load(c.dataset.k);
+  });
+  document.getElementById('features').innerHTML = t('features').map(
+    ([h, b]) => `<div class="card"><h3>${h}</h3><p>${b}</p></div>`).join('');
+  document.getElementById('lib-title').textContent = t('libTitle');
+  document.getElementById('lib-sub').textContent = t('libSub');
+  document.getElementById('lib-grid').innerHTML = t('libs').map(
+    ([h, b]) => `<div class="card"><strong>${h}</strong><div class="meta">${b}</div></div>`).join('');
+
 }
 document.getElementById('lang-btn').onclick = () => {
   lang = lang === 'ja' ? 'en' : 'ja';
@@ -203,6 +312,13 @@ async function load(q = '') {
   if (document.getElementById('commercial').checked) params.set('commercial', '1');
   const license = document.getElementById('license').value;
   if (license) params.set('license', license);
+  const algo = document.getElementById('algo').value;
+  if (algo) params.set('algo', algo);
+  const qb = document.getElementById('qubits').value;
+  if (qb) { const [lo, hi] = qb.split('-');
+    params.set('qubits_min', lo); params.set('qubits_max', hi); }
+  const dp = document.getElementById('depth').value;
+  if (dp) params.set('depth_max', dp);
   list.innerHTML = '<div class="spinner" role="status" aria-label="' + t('loading') + '"></div>';
   const url = new URL(location); url.searchParams.set('q', q);
   if (params.get('commercial')) url.searchParams.set('commercial', '1');
@@ -220,6 +336,9 @@ async function load(q = '') {
     const div = document.createElement('div');
     div.className = 'card';
     div.innerHTML = `<strong></strong> <img alt="badge" src="/api/badge/${r.id}.svg">
+      <img class="circuit" loading="lazy" alt="circuit preview"
+           src="/api/circuits/${r.id}/svg" style="margin-top:.6rem"
+           onerror="this.remove()">
       <div class="meta">arXiv:${r.arxiv_id} · ${r.path} · ${r.num_qubits} qubits ·
       depth ${r.depth} · gates ${r.gate_count} (2q: ${r.two_qubit_gates}) ·
       license: ${r.license_spdx ?? 'none'}</div>
@@ -227,12 +346,80 @@ async function load(q = '') {
       `<span class="tag">depth ${r.depth}</span>` +
       `<span class="tag ${r.commercial_use === 'yes' ? 'ok' : ''}">${r.license_spdx ?? 'unknown'}</span>` +
       `<span class="tag">${t('commercialTag')}: ${r.commercial_use}</span></div>
-      <button>${t('detailBtn')}</button>`;
+      <button>${t('detailBtn')}</button> <button class="qasm-copy">${t('copyQasm')}</button>`;
     div.querySelector('strong').textContent = r.title;
     div.querySelector('button').onclick = () => show(r.id);
+    div.querySelector('.qasm-copy').onclick = async (e) => {
+      const text = await (await fetch(`/api/circuits/${r.id}/qasm`)).text();
+      await navigator.clipboard.writeText(text);
+      e.target.textContent = t('copied');
+      setTimeout(() => e.target.textContent = t('copyQasm'), 1500);
+    };
     list.appendChild(div);
   }
 }
+
+function simulateQasm(qasm) {
+  const nMatch = qasm.match(/qubit\[(\d+)\]/) || qasm.match(/qreg\s+\w+\[(\d+)\]/);
+  const n = nMatch ? parseInt(nMatch[1], 10) : 0;
+  if (!n || n > 10) return null;
+  const size = 1 << n;
+  let re = new Float64Array(size), im = new Float64Array(size);
+  re[0] = 1;
+  const apply1 = (q, m) => {
+    for (let i = 0; i < size; i++) {
+      if (i & (1 << q)) continue;
+      const j = i | (1 << q);
+      const a0 = re[i], b0 = im[i], a1 = re[j], b1 = im[j];
+      re[i] = m[0][0]*a0 - m[0][1]*b0 + m[1][0]*a1 - m[1][1]*b1;
+      im[i] = m[0][0]*b0 + m[0][1]*a0 + m[1][0]*b1 + m[1][1]*a1;
+      re[j] = m[2][0]*a0 - m[2][1]*b0 + m[3][0]*a1 - m[3][1]*b1;
+      im[j] = m[2][0]*b0 + m[2][1]*a0 + m[3][0]*b1 + m[3][1]*a1;
+    }
+  };
+  const S = Math.SQRT1_2;
+  const gates = { h:[[S,0],[S,0],[S,0],[-S,0]], x:[[0,0],[1,0],[1,0],[0,0]],
+    y:[[0,0],[0,-1],[0,1],[0,0]], z:[[1,0],[0,0],[0,0],[-1,0]],
+    s:[[1,0],[0,0],[0,0],[0,1]], sdg:[[1,0],[0,0],[0,0],[0,-1]],
+    t:[[1,0],[0,0],[0,0],[S,S]], tdg:[[1,0],[0,0],[0,0],[S,-S]] };
+  for (const raw of qasm.split(';')) {
+    const line = raw.trim();
+    const m = line.match(/^(\w+)(?:\(([^)]*)\))?\s+(.+)$/);
+    if (!m) continue;
+    const [, name, arg, rest] = m;
+    const qs = [...rest.matchAll(/\[(\d+)\]/g)].map(x => parseInt(x[1], 10));
+    const angle = arg ? Function('"use strict";return (' +
+      arg.replace(/pi/g, 'Math.PI') + ')')() : 0;
+    if (gates[name] && qs.length) apply1(qs[0], gates[name]);
+    else if (name === 'rx') { const c = Math.cos(angle/2), sn = Math.sin(angle/2);
+      apply1(qs[0], [[c,0],[0,-sn],[0,-sn],[c,0]]); }
+    else if (name === 'ry') { const c = Math.cos(angle/2), sn = Math.sin(angle/2);
+      apply1(qs[0], [[c,0],[-sn,0],[sn,0],[c,0]]); }
+    else if (name === 'rz' || name === 'p' || name === 'phase') {
+      apply1(qs[0], [[1,0],[0,0],[0,0],[Math.cos(angle), Math.sin(angle)]]); }
+    else if ((name === 'cx' || name === 'cnot') && qs.length >= 2) {
+      for (let i = 0; i < size; i++) {
+        if ((i & (1 << qs[0])) && !(i & (1 << qs[1]))) {
+          const j = i | (1 << qs[1]);
+          [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]];
+        } } }
+    else if (name === 'cz' && qs.length >= 2) {
+      for (let i = 0; i < size; i++)
+        if ((i & (1 << qs[0])) && (i & (1 << qs[1]))) { re[i] = -re[i]; im[i] = -im[i]; } }
+    else if (name === 'swap' && qs.length >= 2) {
+      for (let i = 0; i < size; i++) {
+        const a = (i >> qs[0]) & 1, b = (i >> qs[1]) & 1;
+        if (a && !b) { const j = i ^ (1 << qs[0]) ^ (1 << qs[1]);
+          [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } }
+  }
+  const probs = [];
+  for (let i = 0; i < size; i++) {
+    const p = re[i]*re[i] + im[i]*im[i];
+    if (p > 1e-9) probs.push([i.toString(2).padStart(n, '0'), p]);
+  }
+  return probs.sort((a, b) => b[1] - a[1]);
+}
+
 async function show(id) {
   const r = await (await fetch('/api/circuits/' + id)).json();
   // Circuit SVG is shown via <img>, never innerHTML: scripts inside an
@@ -244,7 +431,7 @@ async function show(id) {
     <pre class="snippet"></pre>
     <button class="copy">コードをコピー</button>
     <p class="meta snippet-notes"></p>
-    <h3>OpenQASM 3.0</h3><pre class="qasm"></pre>
+    <h3>OpenQASM 3.0</h3><pre class="qasm"></pre><button class="sim-run"></button><p class="meta sim-note"></p><div class="sim-out"></div>
     <div class="params-obs"></div>
     <h3>この回路を使っている論文・リポジトリ</h3>
     <div class="sources">読み込み中…</div>
@@ -264,6 +451,18 @@ async function show(id) {
   detail.querySelector('h2').textContent = r.title + ' / ' + r.path;
   detail.querySelector('.circuit').src = r.svg_url;
   detail.querySelector('.qasm').textContent = r.openqasm3;
+  const simBtn = detail.querySelector('.sim-run');
+  simBtn.textContent = t('simulate');
+  detail.querySelector('.sim-note').textContent = t('simNote');
+  simBtn.onclick = () => {
+    const probs = simulateQasm(r.openqasm3 ?? '');
+    const out = detail.querySelector('.sim-out');
+    out.innerHTML = probs ? probs.slice(0, 16).map(([bits, p]) =>
+      `<div class="cmp-row" style="grid-template-columns:110px 1fr 90px">` +
+      `<span>|${bits}⟩</span><div class="bar fid"><div style="width:${p*100}%"></div></div>` +
+      `<span>${(p*100).toFixed(1)}%</span></div>`).join('')
+      : '<p class="meta">—</p>';
+  };
   const po = detail.querySelector('.params-obs');
   if (r.is_parameterized || r.parameters || (r.observables ?? []).length) {
     const h = document.createElement('h3');
@@ -423,6 +622,9 @@ document.getElementById('q').addEventListener('input', e => {
 });
 document.getElementById('commercial').addEventListener('change',
   () => load(document.getElementById('q').value));
+for (const fid of ['algo', 'qubits', 'depth'])
+  document.getElementById(fid).addEventListener('change',
+    () => load(document.getElementById('q').value));
 document.getElementById('license').addEventListener('change',
   () => load(document.getElementById('q').value));
 applyLang();

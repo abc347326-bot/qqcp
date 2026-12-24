@@ -17,6 +17,16 @@ export async function onRequestGet({ request, env }) {
     params.set("commercial_use", "eq.yes");
   }
   if (search.get("license")) params.set("license_spdx", `eq.${search.get("license")}`);
+  const num = (name) => {
+    const v = parseInt(search.get(name) ?? "", 10);
+    return Number.isFinite(v) ? v : null;
+  };
+  if (num("qubits_min") !== null) params.set("num_qubits", `gte.${num("qubits_min")}`);
+  if (num("qubits_max") !== null) params.append("num_qubits", `lte.${num("qubits_max")}`);
+  if (num("depth_max") !== null) params.set("depth", `lte.${num("depth_max")}`);
+  if (num("gates_min") !== null) params.set("gate_count", `gte.${num("gates_min")}`);
+  const algo = (search.get("algo") ?? "").replace(/[^A-Za-z0-9_-]/g, "");
+  if (algo) params.append("or", `(title.ilike.*${algo}*,path.ilike.*${algo}*)`);
   if (search.get("structure_hash")) {
     params.set("structure_hash", `eq.${search.get("structure_hash")}`);
   }
