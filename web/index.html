@@ -91,6 +91,8 @@
   .features .card h3 { margin:.2rem 0 .5rem; }
   .features .card p { color:var(--muted); line-height:1.6; margin:0; font-size:.93rem; }
   .lib-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:1rem; }
+  details { border-top:1px solid var(--line); padding:.7rem 0; }
+  details summary { cursor:pointer; font-size:1rem; }
 </style>
 </head>
 <body>
@@ -433,18 +435,18 @@ async function show(id) {
     <p class="meta snippet-notes"></p>
     <h3>OpenQASM 3.0</h3><pre class="qasm"></pre><button class="sim-run"></button><p class="meta sim-note"></p><div class="sim-out"></div>
     <div class="params-obs"></div>
-    <h3>この回路を使っている論文・リポジトリ</h3>
-    <div class="sources">読み込み中…</div>
-    <h3>同じ構造（Ansatz）の回路群</h3>
-    <div class="structure">読み込み中…</div>
-    <h3>ユニタリ等価な回路</h3>
-    <div class="equivalence">読み込み中…</div>
-    <h3>VQE到達エネルギーランキング（同一Ansatz）</h3>
-    <div class="leaderboard">読み込み中…</div>
-    <h3>Claim / 修正提案</h3>
-    <div class="claims">読み込み中…</div>
-    <h3>マルチエンジン比較</h3>
-    <div class="comparison">読み込み中…</div>
+    <details><summary><b>この回路を使っている論文・リポジトリ</b></summary>
+    <div class="sources">読み込み中…</div></details>
+    <details><summary><b>同じ構造（Ansatz）の回路群</b></summary>
+    <div class="structure">読み込み中…</div></details>
+    <details><summary><b>ユニタリ等価な回路</b></summary>
+    <div class="equivalence">読み込み中…</div></details>
+    <details><summary><b>VQE到達エネルギーランキング（同一Ansatz）</b></summary>
+    <div class="leaderboard">読み込み中…</div></details>
+    <details><summary><b>Claim / 修正提案</b></summary>
+    <div class="claims">読み込み中…</div></details>
+    <details open><summary><b>マルチエンジン比較</b></summary>
+    <div class="comparison">読み込み中…</div></details>
     <h3>Benchmark runs (${r.benchmarks.length})</h3><pre class="sim"></pre>
     <p class="meta">badge: <code>/api/badge/${r.id}.svg</code> ·
     share: <a class="share" target="_blank" rel="noopener"></a></p></div>`;

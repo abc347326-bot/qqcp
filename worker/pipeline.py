@@ -273,7 +273,7 @@ def cmd_sandbox_records(args) -> int:
     # Cap total sandbox executions: each candidate can burn the full
     # 30s wall timeout, so an unbounded bundle list ran 50+ minutes
     # in the first production weekly-collect (2026-12-24).
-    budget = [getattr(args, "max_candidates", 60)]
+    budget = [getattr(args, "max_candidates", 20)]
     records = []
     for bundle in bundles:
         paper, repo = bundle["paper"], bundle["repo"]
@@ -407,7 +407,7 @@ def main() -> int:
     p.add_argument("--out", required=True); p.set_defaults(fn=cmd_collect_candidates)
     p = sub.add_parser("sandbox-records"); p.add_argument("file")
     p.add_argument("--out", required=True)
-    p.add_argument("--max-candidates", type=int, default=60)
+    p.add_argument("--max-candidates", type=int, default=20)
     p.set_defaults(fn=cmd_sandbox_records)
     p = sub.add_parser("sandbox-test"); p.add_argument("file")
     p.set_defaults(fn=cmd_sandbox_test)
