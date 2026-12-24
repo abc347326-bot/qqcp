@@ -476,7 +476,7 @@ async function show(id) {
     <pre class="snippet"></pre>
     <button class="copy">コードをコピー</button>
     <p class="meta snippet-notes"></p>
-    <h3>OpenQASM 3.0</h3><textarea class="qasm-edit" rows="12" spellcheck="false" style="width:100%;font-family:monospace"></textarea><button class="sim-run"></button> <button class="shots-run"></button><p class="meta sim-note"></p><div class="sim-out"></div>
+    <h3>OpenQASM 3.0</h3><textarea class="qasm-edit" rows="12" spellcheck="false" style="width:100%;font-family:monospace"></textarea><button class="sim-run"></button> <button class="shots-run"></button> <button class="fork-btn"></button><p class="meta sim-note"></p><div class="sim-out"></div>
     <div class="params-obs"></div>
     <details><summary><b>この回路を使っている論文・リポジトリ</b></summary>
     <div class="sources">読み込み中…</div></details>
@@ -501,6 +501,14 @@ async function show(id) {
   detail.querySelector('.sim-note').textContent = t('simNote');
   const shotsBtn = detail.querySelector('.shots-run');
   shotsBtn.textContent = '1024 shots';
+  const forkBtn = detail.querySelector('.fork-btn');
+  forkBtn.textContent = 'Fork / 改良して投稿';
+  forkBtn.onclick = () => {
+    document.getElementById('sub-title').value = 'Fork of ' + r.title;
+    document.getElementById('sub-qasm').value =
+      detail.querySelector('.qasm-edit').value;
+    document.getElementById('submit').scrollIntoView({behavior:'smooth'});
+  };
   shotsBtn.onclick = () => {
     const probs = simulateQasm(detail.querySelector('.qasm-edit').value);
     const out = detail.querySelector('.sim-out');
