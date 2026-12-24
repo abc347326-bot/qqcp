@@ -29,7 +29,10 @@ from __future__ import annotations
 
 import json
 import os
-import resource
+try:
+    import resource
+except ImportError:  # Windows: no rlimits, sandbox is Linux-only
+    resource = None
 import shutil
 import signal
 import subprocess
@@ -43,6 +46,8 @@ RUNNER = HERE / "sandbox_runner.py"
 
 def _limits(cpu_seconds: int, memory_mb: int):
     def apply():
+        if resource is None:
+            return
         resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds + 1))
         resource.setrlimit(resource.RLIMIT_AS,
                            (memory_mb * 1024 * 1024, memory_mb * 1024 * 1024))
