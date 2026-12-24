@@ -22,11 +22,16 @@ paper = {"arxiv_id": "0000.00000", "title": "Seed samples",
          "authors": ["Quantum Circuits"], "published": "2026-12-24",
          "categories": ["quant-ph"]}
 repo = {"repo_url": "https://github.com/abc347326-bot/qqcp",
-        "commit_sha": "seed", "license_spdx": "MIT",
-        "commercial_use": "yes"}
+        "commit_sha": "seed", "license_file": "LICENSE",
+        "license_spdx_github": "MIT"}
 samples = Path(__file__).resolve().parent.parent / "worker" / "samples"
-for name, title in SEEDS:
-    record = build_record({**paper, "title": title}, repo,
+import urllib.error
+for i, (name, title) in enumerate(SEEDS):
+    record = build_record({**paper, "arxiv_id": f"0000.0001{i}",
+                           "title": title}, repo,
                           {"path": f"samples/{name}",
                            "text": (samples / name).read_text()})
-    print(name, upload(record))
+    try:
+        print(name, upload(record))
+    except urllib.error.HTTPError as e:
+        print(name, "HTTP", e.code, e.read().decode()[:500])
