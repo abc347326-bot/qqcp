@@ -58,7 +58,7 @@ def _limits(cpu_seconds: int, memory_mb: int):
 
 
 def run_candidate(text: str, filename: str = "candidate.py",
-                  timeout: float = 30.0, cpu_seconds: int = 20,
+                  timeout: float = 10.0, cpu_seconds: int = 8,
                   memory_mb: int = 1024) -> dict:
     """Execute candidate source in isolation; return recovered circuits."""
     with tempfile.TemporaryDirectory(prefix="qcp-sandbox-") as tmp:
