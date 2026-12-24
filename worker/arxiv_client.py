@@ -26,10 +26,17 @@ def _get(url: str) -> bytes:
         time.sleep(wait)
     req = urllib.request.Request(
         url, headers={"User-Agent": "quantum-circuit-platform-prototype/0.1 (weekly crawler)"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        data = resp.read()
-    _last_request = time.monotonic()
-    return data
+    last_exc = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = resp.read()
+            _last_request = time.monotonic()
+            return data
+        except Exception as exc:  # noqa: BLE001 - retry transient timeouts
+            last_exc = exc
+            time.sleep(5 * (attempt + 1))
+    raise last_exc
 
 
 def search(query: str, max_results: int = 50) -> list[dict]:
