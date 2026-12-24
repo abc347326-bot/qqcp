@@ -94,6 +94,6 @@ jobs:
           name: circuit-records
       - name: POST records to the platform API
         env:
-          PLATFORM_API_URL: ${{ vars.PLATFORM_API_URL }}
+          PLATFORM_API_URL: ${{ vars.PLATFORM_API_URL || secrets.PLATFORM_API_URL || 'https://quantum-circuits.pages.dev' }}
           PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
         run: python worker/pipeline.py upload-records records.json

@@ -52,7 +52,8 @@ HERE = Path(__file__).parent
 
 def upload(record: dict) -> dict:
     base = (os.environ.get("QCP_API_URL")
-            or os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8787"))
+            or os.environ.get("PLATFORM_API_URL")
+            or "http://127.0.0.1:8787")
     url = base.rstrip("/") + "/api/ingest"
     token = os.environ.get("QCP_API_TOKEN") or os.environ.get("PLATFORM_API_TOKEN", "dev-token")
     req = urllib.request.Request(
@@ -336,6 +337,20 @@ def cmd_hardware_submit(args) -> int:
     return 0
 
 
+def cmd_check_auth(args) -> int:
+    result = hardware_jobs.check_auth()
+    if "jobs" in result:
+        print(f"OK: token accepted (worker/admin), "
+              f"{len(result['jobs'])} pending hardware job(s)")
+        return 0
+    print(f"NG: HTTP {result.get('http_status')} "
+          f"{result.get('error', result)}")
+    print("Check that PLATFORM_API_URL points at the Pages site and "
+          "PLATFORM_API_TOKEN matches the Pages INGEST_TOKEN "
+          "(worker/admin scope).")
+    return 1
+
+
 def cmd_hardware_poll(args) -> int:
     for outcome in hardware_jobs.poll_pending(args.provider):
         print(outcome)
@@ -404,6 +419,7 @@ def main() -> int:
     p = sub.add_parser("hardware-poll")
     p.add_argument("--provider", default="mock")
     p.set_defaults(fn=cmd_hardware_poll)
+    p = sub.add_parser("check-auth"); p.set_defaults(fn=cmd_check_auth)
     p = sub.add_parser("demo"); p.set_defaults(fn=cmd_demo)
     args = ap.parse_args()
     return args.fn(args)

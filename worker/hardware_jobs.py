@@ -89,8 +89,11 @@ PROVIDERS = {"mock": MockProvider, "ibm": IbmProvider}
 
 
 def _api(method: str, path: str, payload: dict | None = None) -> dict:
+    # An unset GitHub Actions var/secret arrives as "" (not missing),
+    # so fall through empty strings to the local default.
     base = (os.environ.get("QCP_API_URL")
-            or os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8787"))
+            or os.environ.get("PLATFORM_API_URL")
+            or "http://127.0.0.1:8787")
     token = os.environ.get("QCP_API_TOKEN") or os.environ.get("PLATFORM_API_TOKEN", "dev-token")
     req = urllib.request.Request(
         base.rstrip("/") + path, method=method,
@@ -106,6 +109,8 @@ def _api(method: str, path: str, payload: dict | None = None) -> dict:
             return {"http_status": exc.code, **json.loads(body)}
         except json.JSONDecodeError:
             return {"http_status": exc.code, "error": body[:200]}
+    except urllib.error.URLError as exc:
+        return {"http_status": 0, "error": f"cannot reach {base}: {exc.reason}"}
 
 
 def submit_job(circuit_id: str, provider_name: str = "mock",
@@ -126,6 +131,12 @@ def poll_pending(provider_name: str = "mock") -> list[dict]:
     """Poll all submitted jobs; complete the finished ones."""
     provider = PROVIDERS[provider_name]()
     pending = _api("GET", "/api/hardware/pending")
+    if "jobs" not in pending:
+        # Surface the real cause (401/403 = token mismatch or wrong
+        # scope, 0 = PLATFORM_API_URL unreachable) instead of KeyError.
+        raise RuntimeError(
+            "GET /api/hardware/pending failed: "
+            f"HTTP {pending.get('http_status')} {pending.get('error', pending)}")
     outcomes = []
     for job in pending["jobs"]:
         if (job.get("config") or {}).get("provider") != provider_name:
@@ -141,3 +152,13 @@ def poll_pending(provider_name: str = "mock") -> list[dict]:
             "reason": result.get("reason"),
             "runtime_ms": result.get("runtime_ms")}))
     return outcomes
+
+
+def check_auth() -> dict:
+    """Preflight: does PLATFORM_API_TOKEN authenticate as worker/admin?
+
+    Hits the same worker-only endpoint the poll cron uses, so a 200
+    here means the weekly-collect upload step will authenticate too.
+    Returns the raw result dict; never prints the token.
+    """
+    return _api("GET", "/api/hardware/pending")
