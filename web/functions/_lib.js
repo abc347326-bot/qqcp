@@ -228,8 +228,8 @@ export function compareRuns(runs, observables = []) {
 export const ROLE_RANK = { user: 1, worker: 2, admin: 3 };
 
 export async function authorizedIdentity(env, request) {
-  const auth = request.headers.get("Authorization") ?? "";
-  if (auth === `Bearer ${env.INGEST_TOKEN}`) {
+  const auth = (request.headers.get("Authorization") ?? "").trim();
+  if (env.INGEST_TOKEN && auth === `Bearer ${env.INGEST_TOKEN.trim()}`) {
     return { label: "master", role: "admin" };
   }
   if (auth.startsWith("Bearer qcp_")) {
