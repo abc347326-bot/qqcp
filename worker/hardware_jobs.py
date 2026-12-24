@@ -99,7 +99,8 @@ def _api(method: str, path: str, payload: dict | None = None) -> dict:
         base.rstrip("/") + path, method=method,
         data=json.dumps(payload).encode() if payload is not None else None,
         headers={"Authorization": f"Bearer {token}",
-                 "Content-Type": "application/json"})
+                 "Content-Type": "application/json",
+                 "User-Agent": "quantum-circuits-worker/0.2.0"})
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             return json.loads(resp.read())

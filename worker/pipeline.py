@@ -59,6 +59,7 @@ def upload(record: dict) -> dict:
     req = urllib.request.Request(
         url, data=json.dumps(record).encode(), method="POST",
         headers={"Content-Type": "application/json",
+                 "User-Agent": "quantum-circuits-worker/0.2.0",
                  "Authorization": f"Bearer {token}"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read())
