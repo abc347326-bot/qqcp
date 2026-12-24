@@ -476,7 +476,7 @@ async function show(id) {
     <pre class="snippet"></pre>
     <button class="copy">コードをコピー</button>
     <p class="meta snippet-notes"></p>
-    <h3>OpenQASM 3.0</h3><pre class="qasm"></pre><button class="sim-run"></button><p class="meta sim-note"></p><div class="sim-out"></div>
+    <h3>OpenQASM 3.0</h3><textarea class="qasm-edit" rows="12" spellcheck="false" style="width:100%;font-family:monospace"></textarea><button class="sim-run"></button> <button class="shots-run"></button><p class="meta sim-note"></p><div class="sim-out"></div>
     <div class="params-obs"></div>
     <details><summary><b>この回路を使っている論文・リポジトリ</b></summary>
     <div class="sources">読み込み中…</div></details>
@@ -495,12 +495,29 @@ async function show(id) {
     share: <a class="share" target="_blank" rel="noopener"></a></p></div>`;
   detail.querySelector('h2').textContent = r.title + ' / ' + r.path;
   detail.querySelector('.circuit').src = r.svg_url;
-  detail.querySelector('.qasm').textContent = r.openqasm3;
+  detail.querySelector('.qasm-edit').value = r.openqasm3 ?? '';
   const simBtn = detail.querySelector('.sim-run');
   simBtn.textContent = t('simulate');
   detail.querySelector('.sim-note').textContent = t('simNote');
+  const shotsBtn = detail.querySelector('.shots-run');
+  shotsBtn.textContent = '1024 shots';
+  shotsBtn.onclick = () => {
+    const probs = simulateQasm(detail.querySelector('.qasm-edit').value);
+    const out = detail.querySelector('.sim-out');
+    if (!probs) { out.innerHTML = '<p class="meta">—</p>'; return; }
+    const counts = {};
+    for (let i = 0; i < 1024; i++) {
+      let x = Math.random(), acc = 0;
+      for (const [bits, p] of probs) { acc += p; if (x <= acc) {
+        counts[bits] = (counts[bits] || 0) + 1; break; } }
+    }
+    out.innerHTML = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,16)
+      .map(([bits,c]) => `<div class="cmp-row" style="grid-template-columns:110px 1fr 90px">` +
+      `<span>|${bits}⟩</span><div class="bar fid"><div style="width:${c/1024*100}%"></div></div>` +
+      `<span>${c} (${(c/1024*100).toFixed(1)}%)</span></div>`).join('');
+  };
   simBtn.onclick = () => {
-    const probs = simulateQasm(r.openqasm3 ?? '');
+    const probs = simulateQasm(detail.querySelector('.qasm-edit').value);
     const out = detail.querySelector('.sim-out');
     out.innerHTML = probs ? probs.slice(0, 16).map(([bits, p]) =>
       `<div class="cmp-row" style="grid-template-columns:110px 1fr 90px">` +
